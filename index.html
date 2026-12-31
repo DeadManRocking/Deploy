@@ -44,7 +44,10 @@ async function unzip(f){const b=await f.arrayBuffer(),v=new DataView(b),u2=o=>v.
   o+=46+n+u2(o+30)+u2(o+32)}
  const top=out[0]?.path.split('/')[0]+'/';if(out.every(x=>x.path.startsWith(top)))out.forEach(x=>x.path=x.path.slice(top.length));return out}
 async function collect(){let all=[];for(const f of $('files').files)all.push(...(/\.zip$/i.test(f.name)?await unzip(f):[{path:f.name,d:new Uint8Array(await f.arrayBuffer())}]));
- return all.filter(x=>{const secret=/(^|\/)\.env/.test(x.path);if(secret)log('Skipped secret file '+x.path);return !secret})}
+ all=all.filter(x=>{const secret=/(^|\/)\.env/.test(x.path);if(secret)log('Skipped secret file '+x.path);return !secret});
+ const top=all.filter(x=>/^[^\/]+\.html?$/i.test(x.path)),pick=top.length===1?top[0]:top.find(x=>/^index( ?\(\d+\))+\.html?$/i.test(x.path));
+ if(pick&&!all.some(x=>x.path==='index.html')){log('Renamed '+pick.path+' to index.html');pick.path='index.html'}
+ return all}
 function b64(d){let s='';for(let i=0;i<d.length;i+=32768)s+=String.fromCharCode(...d.subarray(i,i+32768));return btoa(s)}
 async function ask(prompt){let err;for(const m of['gemini-3.8-flash','gemini-3.5-flash-lite']){const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`,{method:'POST',headers:{'content-type':'application/json','x-goog-api-key':$('ai').value.trim()},body:JSON.stringify({contents:[{parts:[{text:prompt}]}]})});
  const j=await r.json().catch(()=>({}));if(r.ok)return(j.candidates?.[0]?.content?.parts||[]).map(p=>p.text||'').join('');
