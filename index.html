@@ -1,20 +1,42 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Deploy</title><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-192.png"><meta name="theme-color" content="#1b2a6b">
+<title>Deploy</title><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-192.png"><meta name="theme-color" content="#1e2114">
+<link href="https://fonts.googleapis.com/css2?family=Black+Ops+One&family=Oswald:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#eef1fb;--card:#fff;--ink:#131a3a;--blue:#1b2a6b;--go:#ff6a2b;--line:#c5cbe6;color-scheme:light dark}
-@media(prefers-color-scheme:dark){:root{--bg:#0d1230;--card:#171e45;--ink:#eef1fb;--line:#39427a}}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 ui-rounded,system-ui,sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
-header{background:var(--blue);color:#fff;padding:24px 20px}h1{margin:0;font-size:2.4rem}main{max-width:560px;margin:auto;padding:16px}
-label{display:block;margin:12px 0 0}input:not([type=checkbox]),select{width:100%;padding:11px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:inherit}
-.c{display:flex;gap:10px}button{width:100%;margin-top:16px;padding:14px;border:0;border-radius:10px;background:var(--go);color:#131a3a;font:700 1.1rem ui-rounded,system-ui}button.q{background:var(--line);color:var(--ink)}button:disabled{opacity:.5}
-#log{padding-left:20px;overflow-wrap:anywhere}#out a{display:block;padding:16px;background:var(--card);border:2px solid var(--go);border-radius:10px;color:var(--ink);font-weight:700;overflow-wrap:anywhere}small{opacity:.75}
-</style></head><body><header><h1>Deploy</h1>Files in, live link out.</header><main>
+:root{--drab:#4b5320;--night:#1e2114;--panel:#2b301d;--sand:#d8cba8;--text:#ece7d5;--line:#6b7045;--st:'Black Ops One',Impact,sans-serif;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--night) url(camo.png);color:var(--text);font:17px/1.5 Oswald,'Arial Narrow',sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+main{max-width:560px;margin:auto;padding:0 14px 32px}
+header{text-align:center;padding:30px 0 18px;text-shadow:0 3px 0 var(--night)}
+h1{margin:0;font:400 clamp(3.4rem,19vw,6rem)/1 var(--st);color:var(--sand);letter-spacing:.04em}
+header p{display:inline-block;margin:10px 0 0;padding:4px 14px;background:var(--night);border-block:2px solid var(--sand)}
+section{background:var(--panel);border:1px solid var(--line);outline:4px solid var(--night);padding:16px;margin-bottom:18px;box-shadow:0 10px 24px #0008}
+h2{margin:0 0 4px;font:400 1.35rem var(--st);color:var(--sand);border-bottom:2px dashed var(--line);padding-bottom:6px}
+label{display:block;margin-top:14px}
+input:not([type=checkbox]),select{display:block;width:100%;margin-top:4px;padding:11px 12px;background:var(--night);color:var(--text);border:1px solid var(--line);border-radius:2px;font:400 1rem Oswald,sans-serif}
+#files{border:2px dashed var(--sand);padding:22px 12px}
+::file-selector-button{font:500 1rem Oswald,sans-serif;background:var(--drab);color:var(--text);border:0;padding:7px 14px;margin-right:10px}
+.c{display:flex;align-items:flex-start;gap:10px}
+.c input{width:20px;height:20px;flex:none;margin:3px 0 0;accent-color:var(--sand)}
+button{width:100%;margin-top:14px;padding:12px;font:700 1.05rem Oswald,sans-serif;color:var(--text);background:var(--drab);border:2px solid var(--sand);border-radius:2px;cursor:pointer}
+#go{font:400 2.5rem var(--st);letter-spacing:.08em;padding:16px;margin:0;background:var(--sand);color:var(--night);border:4px solid var(--night);outline:2px solid var(--sand);box-shadow:0 7px 0 #0009}
+#go:active{transform:translateY(4px);box-shadow:0 3px 0 #0009}
+button:disabled{opacity:.55;cursor:wait}
+:focus-visible{outline:3px solid #fff;outline-offset:2px}
+#log{margin:22px 0 0;padding:12px 12px 12px 34px;background:var(--night);border-left:5px solid var(--sand);overflow-wrap:anywhere}
+#log:empty{display:none}
+#out a{display:block;margin-top:16px;padding:18px;text-align:center;background:var(--drab);border:3px solid var(--sand);color:#fff;font-weight:700;overflow-wrap:anywhere}
+#out a::before{content:"OBJECTIVE SECURED";display:block;font:400 1.6rem var(--st);color:var(--sand)}
+</style></head><body><main>
+<header><h1>DEPLOY!</h1><p>Files in. Boots on the ground. Site live.</p></header>
+<section><h2>Credentials</h2>
 <label>GitHub token<input id="token" type="password" autocomplete="off"></label>
-<label>Gemini API key (optional, free tier, for AI help)<input id="ai" type="password" autocomplete="off"></label>
-<label class="c"><input id="keep" type="checkbox">Remember keys on this device</label>
-<label>Files or .zip<input id="files" type="file" multiple></label>
-<button class="q" id="fill">Fill details with AI</button>
+<label>Gemini API key (optional, for AI help)<input id="ai" type="password" autocomplete="off"></label>
+<label class="c"><input id="keep" type="checkbox">Remember keys on this device</label></section>
+<section><h2>Cargo</h2>
+<label>Load your files or .zip<input id="files" type="file" multiple></label>
+<button class="q" id="fill">Fill details with AI</button></section>
+<section><h2>Mission orders</h2>
 <label>Repo name<input id="name" placeholder="Deploy"></label>
 <label>Description<input id="desc"></label>
 <label>Commit message<input id="msg" value="Deploy site"></label>
@@ -23,8 +45,8 @@ label{display:block;margin:12px 0 0}input:not([type=checkbox]),select{width:100%
 <label class="c"><input id="priv" type="checkbox">Private repo (Pages needs a paid plan; the site is usually still public)</label>
 <label class="c"><input id="update" type="checkbox">If the name exists, update that repo</label>
 <label class="c"><input id="issues" type="checkbox" checked>Issues</label>
-<label class="c"><input id="wiki" type="checkbox">Wiki</label>
-<button id="go">Deploy</button><ol id="log" aria-live="polite"></ol><div id="out"></div>
+<label class="c"><input id="wiki" type="checkbox">Wiki</label></section>
+<button id="go">DEPLOY!</button><ol id="log" aria-live="polite"></ol><div id="out"></div>
 </main><script>
 const $=i=>document.getElementById(i),sleep=s=>new Promise(r=>setTimeout(r,s*1000)),te=new TextEncoder();
 const log=t=>{const l=document.createElement('li');l.textContent=t;$('log').append(l);return l};
