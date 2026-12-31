@@ -1,0 +1,92 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Deploy</title><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-192.png"><meta name="theme-color" content="#1b2a6b">
+<style>
+:root{--bg:#eef1fb;--card:#fff;--ink:#131a3a;--blue:#1b2a6b;--go:#ff6a2b;--line:#c5cbe6;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#0d1230;--card:#171e45;--ink:#eef1fb;--line:#39427a}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 ui-rounded,system-ui,sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+header{background:var(--blue);color:#fff;padding:24px 20px}h1{margin:0;font-size:2.4rem}main{max-width:560px;margin:auto;padding:16px}
+label{display:block;margin:12px 0 0}input:not([type=checkbox]),select{width:100%;padding:11px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:inherit}
+.c{display:flex;gap:10px}button{width:100%;margin-top:16px;padding:14px;border:0;border-radius:10px;background:var(--go);color:#131a3a;font:700 1.1rem ui-rounded,system-ui}button.q{background:var(--line);color:var(--ink)}button:disabled{opacity:.5}
+#log{padding-left:20px;overflow-wrap:anywhere}#out a{display:block;padding:16px;background:var(--card);border:2px solid var(--go);border-radius:10px;color:var(--ink);font-weight:700;overflow-wrap:anywhere}small{opacity:.75}
+</style></head><body><header><h1>Deploy</h1>Files in, live link out.</header><main>
+<label>GitHub token<input id="token" type="password" autocomplete="off"></label>
+<label>Gemini API key (optional, free tier, for AI help)<input id="ai" type="password" autocomplete="off"></label>
+<label class="c"><input id="keep" type="checkbox">Remember keys on this device</label>
+<label>Files or .zip<input id="files" type="file" multiple></label>
+<button class="q" id="fill">Fill details with AI</button>
+<label>Repo name<input id="name" placeholder="Deploy"></label>
+<label>Description<input id="desc"></label>
+<label>Commit message<input id="msg" value="Deploy site"></label>
+<label>License (new repos)<select id="license"><option value="">None</option><option value="mit">MIT</option><option value="apache-2.0">Apache 2.0</option></select></label>
+<label class="c"><input id="pages" type="checkbox" checked>Publish with GitHub Pages</label>
+<label class="c"><input id="priv" type="checkbox">Private repo (Pages needs a paid plan; the site is usually still public)</label>
+<label class="c"><input id="update" type="checkbox">If the name exists, update that repo</label>
+<label class="c"><input id="issues" type="checkbox" checked>Issues</label>
+<label class="c"><input id="wiki" type="checkbox">Wiki</label>
+<button id="go">Deploy</button><ol id="log" aria-live="polite"></ol><div id="out"></div>
+</main><script>
+const $=i=>document.getElementById(i),sleep=s=>new Promise(r=>setTimeout(r,s*1000)),te=new TextEncoder();
+const log=t=>{const l=document.createElement('li');l.textContent=t;$('log').append(l);return l};
+try{const k=JSON.parse(localStorage.getItem('dk'));if(k){$('token').value=k.t;$('ai').value=k.a;$('keep').checked=true}}catch{}
+function save(){try{$('keep').checked?localStorage.setItem('dk',JSON.stringify({t:$('token').value,a:$('ai').value})):localStorage.removeItem('dk')}catch{}}
+$('keep').onchange=save;
+async function gh(p,method='GET',body){const r=await fetch('https://api.github.com'+p,{method,cache:'no-store',headers:{Authorization:'Bearer '+$('token').value.trim(),Accept:'application/vnd.github+json'},body:body&&JSON.stringify(body)});
+ const j=await r.json().catch(()=>({}));if(!r.ok){const e=Error(`GitHub ${r.status}: ${j.message||''} ${JSON.stringify(j.errors||'')} (${method} ${p})`);e.status=r.status;throw e}return j}
+const maybe=p=>gh(p).catch(e=>{if(e.status===404)return null;throw e});
+async function unzip(f){const b=await f.arrayBuffer(),v=new DataView(b),u2=o=>v.getUint16(o,true),u4=o=>v.getUint32(o,true);
+ let e=b.byteLength-22;while(e>=0&&u4(e)!==0x06054b50)e--;if(e<0)throw Error(f.name+' is not a readable zip');
+ let o=u4(e+16),out=[];for(let i=u2(e+10);i--;){const m=u2(o+10),n=u2(o+28),l=u4(o+42),path=new TextDecoder().decode(new Uint8Array(b,o+46,n));
+  if(!path.endsWith('/')&&!/__MACOSX|\.DS_Store/.test(path)){if(u2(o+8)&1||(m&&m!==8))throw Error('Encrypted or unsupported zip');
+   let d=new Uint8Array(b,l+30+u2(l+26)+u2(l+28),u4(o+20));
+   if(m)d=new Uint8Array(await new Response(new Blob([d]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+   out.push({path,d})}
+  o+=46+n+u2(o+30)+u2(o+32)}
+ const top=out[0]?.path.split('/')[0]+'/';if(out.every(x=>x.path.startsWith(top)))out.forEach(x=>x.path=x.path.slice(top.length));return out}
+async function collect(){let all=[];for(const f of $('files').files)all.push(...(/\.zip$/i.test(f.name)?await unzip(f):[{path:f.name,d:new Uint8Array(await f.arrayBuffer())}]));
+ return all.filter(x=>{const secret=/(^|\/)\.env/.test(x.path);if(secret)log('Skipped secret file '+x.path);return !secret})}
+function b64(d){let s='';for(let i=0;i<d.length;i+=32768)s+=String.fromCharCode(...d.subarray(i,i+32768));return btoa(s)}
+async function ask(prompt){let err;for(const m of['gemini-3.8-flash','gemini-3.5-flash-lite']){const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`,{method:'POST',headers:{'content-type':'application/json','x-goog-api-key':$('ai').value.trim()},body:JSON.stringify({contents:[{parts:[{text:prompt}]}]})});
+ const j=await r.json().catch(()=>({}));if(r.ok)return(j.candidates?.[0]?.content?.parts||[]).map(p=>p.text||'').join('');
+ err=Error(`AI ${r.status}: ${j.error?.message||''}`);if(r.status!==404&&r.status!==429&&r.status!==503)break}throw err}
+$('fill').onclick=async()=>{try{save();if(!$('ai').value)throw Error('Add a Gemini API key first');const f=await collect();if(!f.length)throw Error('Choose files first');
+ const h=f.find(x=>/\.html?$/i.test(x.path));
+ const t=await ask('Return only JSON {"name":"repo-name","description":"...","message":"commit message"} for this site. Files: '+f.slice(0,100).map(x=>x.path)+'\n'+(h?new TextDecoder().decode(h.d).slice(0,3000):''));
+ const j=JSON.parse(t.slice(t.indexOf('{'),t.lastIndexOf('}')+1));$('name').value=j.name;$('desc').value=j.description;$('msg').value=j.message}catch(e){log(e.message)}};
+async function getRepo(me){const want=$('name').value.trim().replace(/[^\w.-]+/g,'-')||'Deploy';
+ for(const n of want.toLowerCase()==='deploy'?[want,'AutoDeploy','Skyhook']:[want,want+'-2',want+'-3']){
+  const r=await maybe(`/repos/${me}/${n}`);
+  if(r){if($('update').checked){log('Updating '+n);return r}log(n+' is taken');continue}
+  log('Creating '+n);return gh('/user/repos','POST',{name:n,description:$('desc').value,private:$('priv').checked,auto_init:true,has_issues:$('issues').checked,has_wiki:$('wiki').checked,license_template:$('license').value||undefined})}
+ throw Error('Those names are all taken. Type another, or tick update.')}
+async function live(api,url,stamp){const line=log('Waiting for the site to go live');
+ for(let i=0;i<90;i++){line.textContent=`Testing the live site (${i*10}s)`;
+  try{const q='?t='+Date.now(),c=await fetch(url+'deploy-check.txt'+q,{cache:'no-store'});
+   if(c.ok&&(await c.text())===stamp&&(await fetch(url+q,{cache:'no-store'})).ok){line.textContent='Live and tested';return link(url)}}catch{}
+  const b=await gh(api+'/pages/builds/latest').catch(()=>null);if(b?.status==='errored')throw Error('Pages build failed: '+b.error?.message);
+  await sleep(10)}
+ line.textContent='Not live after 15 minutes';const btn=document.createElement('button');btn.textContent='Check again';btn.onclick=()=>{btn.remove();live(api,url,stamp).catch(e=>log(e.message))};$('out').append(btn)}
+function link(u){const a=document.createElement('a');a.href=u;a.textContent=u;a.target='_blank';$('out').append(a)}
+$('go').onclick=async()=>{$('log').textContent=$('out').textContent='';$('go').disabled=true;
+ try{save();const files=await collect();if(!files.length)throw Error('Choose files first');
+  const me=(await gh('/user')).login,repo=await getRepo(me),api='/repos/'+repo.full_name,br=repo.default_branch;
+  let ref;for(let i=0;!ref;i++){ref=await gh(api+'/git/ref/heads/'+br).catch(async e=>{if(i>5)throw e;await sleep(2)})}
+  const parent=ref.object.sha,base=(await gh(api+'/git/commits/'+parent)).tree.sha,stamp=String(Date.now());
+  const add=(path,s)=>files.push({path,d:te.encode(s)});
+  if($('pages').checked){
+   if(!files.some(x=>x.path==='index.html')){const h=files.filter(x=>/\.html?$/i.test(x.path));
+    if(h.length===1){files.push({path:'index.html',d:h[0].d})}
+    else{const old=await maybe(api+'/contents/index.html');if(!old)add('index.html','<meta charset="utf-8">'+files.map(x=>`<p><a href="${encodeURI(x.path)}">${x.path.replace(/</g,'&lt;')}</a>`).join(''))}}
+   add('.nojekyll','');add('deploy-check.txt',stamp)}
+  const tree=[],line=log('Uploading');
+  for(const[i,f]of files.entries()){line.textContent=`Uploading ${i+1} of ${files.length}: ${f.path}`;tree.push({path:f.path,mode:'100644',type:'blob',sha:(await gh(api+'/git/blobs','POST',{content:b64(f.d),encoding:'base64'})).sha})}
+  const t=await gh(api+'/git/trees','POST',{base_tree:base,tree}),c=await gh(api+'/git/commits','POST',{message:$('msg').value||'Deploy site',tree:t.sha,parents:[parent]});
+  await gh(api+'/git/refs/heads/'+br,'PATCH',{sha:c.sha});log('Committed');
+  if(!$('pages').checked)return link(repo.html_url);
+  const source={branch:br,path:'/'};let p=await maybe(api+'/pages');
+  if(p)await gh(api+'/pages','PUT',{source,build_type:'legacy'}).catch(e=>log(e.message));else p=await gh(api+'/pages','POST',{source});
+  log('Pages is on');await live(api,p.html_url.replace(/\/?$/,'/'),stamp)
+ }catch(e){log(e.message);if($('ai').value)ask('In 3 short plain sentences, how do I fix this error in a browser tool that deploys to GitHub Pages with a personal access token? '+e.message).then(log).catch(()=>{})}
+ finally{$('go').disabled=false}};
+if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js');
+</script></body></html>
